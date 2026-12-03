@@ -15,8 +15,6 @@ Rough order within each section. Nothing here has a date.
 
 ## Large libraries
 Tested with 100,000 tracks. Known limits:
-- Albums and Artists keep every card you have scrolled past mounted. Needs windowing.
-- No sort, filter or A-Z jump on the Albums page.
 - A rescan walks the disk synchronously, which can stall the server on a slow NAS.
 - The albums list is one response. It will need paging somewhere past 30k albums.
 
@@ -28,7 +26,6 @@ Tested with 100,000 tracks. Known limits:
 - A way to change server from inside the Android app, not only from the launcher shortcut.
 
 ## Docs
-- Deployment guide: LAN only, Tailscale, reverse proxy on a VPS, Cloudflare Tunnel.
 - A docs site with a demo instance running on Creative Commons music.
 
 ## Small things

@@ -100,6 +100,7 @@ h3 { margin: 0 0 8px; font-size: 20px; letter-spacing: -0.2px; }
 table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15.5px; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; }
+.table-scroll { overflow-x: auto; }
 
 /* Downloads */
 .downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0; }
@@ -125,7 +126,7 @@ th { color: var(--muted); font-weight: 600; }
 @media (max-width: 860px) {
   .paths, .features, .downloads { grid-template-columns: 1fr; }
   .gallery { grid-template-columns: 1fr; }
-  .layout { grid-template-columns: 1fr; gap: 24px; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .toc { position: static; grid-auto-flow: column; overflow-x: auto; padding-bottom: 6px; white-space: nowrap; }
   .hero { padding: 54px 0 40px; }
   section.block { padding: 48px 0; }
@@ -135,7 +136,8 @@ th { color: var(--muted); font-weight: 600; }
   .site-head .wrap { gap: 8px; }
   .brand { font-size: 16px; gap: 8px; }
   .brand img { width: 26px; height: 26px; }
+  .brand b { display: none; }
   .nav { gap: 0; flex-wrap: nowrap; }
-  .nav a { padding: 7px 7px; font-size: 13.5px; }
+  .nav a { padding: 7px 7px; font-size: 13.5px; white-space: nowrap; }
   .nav a[href^="https://github.com"] { display: none; }
 }

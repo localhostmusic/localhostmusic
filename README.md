@@ -122,6 +122,10 @@ The music folder is mounted read-write so Localhost Music can write metadata fix
 your files. Change the volume to `:ro` to keep it read-only (those admin actions are
 then disabled). The library DB and art cache live in the `lhm-data` volume.
 
+**Deployment.** To reach the server from other devices or from outside your home, follow
+the [deployment guide](https://localhostmusic.github.io/localhostmusic/deploy.html): LAN
+only, Tailscale, a reverse proxy with Caddy or nginx, or Cloudflare Tunnel.
+
 > [!IMPORTANT]
 > Before exposing Localhost Music outside your machine: change `ADMIN_PASSWORD`, and set
 > `TRUST_PROXY=1` if it runs behind a reverse proxy (so the login throttle sees the
@@ -133,7 +137,8 @@ then disabled). The library DB and art cache live in the `lhm-data` volume.
 > session on your server.
 >
 > The cover and artist-image endpoints are intentionally auth-free so OS media widgets
-> can fetch artwork: album/artist art is readable by anyone who can reach the server.
+> can fetch artwork: album, playlist and artist art is readable by anyone who can reach
+> the server.
 
 
 ## Backup, restore and upgrade
@@ -209,6 +214,7 @@ All configuration is via environment variables.
 | `TRUST_PROXY` | _(off)_ | Set to `1` behind a reverse proxy (Caddy/nginx/Traefik/Cloudflare) to trust `X-Forwarded-For`/`-Proto`: the login throttle then sees the real client IP, and the session cookie gets `Secure` on https. Leave off if directly exposed, or clients could spoof those headers. |
 | `COOKIE_SECURE` | _(auto)_ | Force the session cookie's `Secure` flag on (`1`) or off (`0`). Defaults to following the request scheme. |
 | `PORT` | `8585` | HTTP port. |
+| `HOST` | `0.0.0.0` | Address to listen on. `127.0.0.1` keeps the server reachable from this machine only. |
 | `LASTFM_API_KEY` / `LASTFM_API_SECRET` | _(none)_ | Enable Last.fm scrobbling + its rich metadata ([get a key](https://www.last.fm/api/account/create)). ListenBrainz needs no server config. |
 | `FANART_API_KEY` | _(none)_ | Optional free [fanart.tv](https://fanart.tv/get-an-api-key/) key for wide landscape banners. |
 | `AUDIODB_API_KEY` | `2` | [TheAudioDB](https://www.theaudiodb.com/api_guide.php) key for artist images (defaults to the free test key). |

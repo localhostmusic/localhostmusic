@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy Localhost Music</title>
+<meta name="description" content="Run a Localhost Music server on your home network, over Tailscale, behind a reverse proxy with HTTPS, or through Cloudflare Tunnel.">
+<meta property="og:title" content="Deploy Localhost Music">
+<meta property="og:description" content="Run a Localhost Music server on your home network, over Tailscale, behind a reverse proxy with HTTPS, or through Cloudflare Tunnel.">
+<meta property="og:image" content="https://localhostmusic.github.io/localhostmusic/social-preview.png">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="logo.svg" alt=""><b>localhost<span>music</span></b></a>
+    <nav class="nav" aria-label="Main">
+      <a href="get-started.html">Get started</a>
+      <a href="deploy.html" aria-current="page">Deploy</a>
+      <a href="docs.html">Docs</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="https://github.com/localhostmusic/localhostmusic">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+<div class="wrap">
+  <h1>Deploy</h1>
+  <p class="sub">All four setups run the same Docker container. They differ in who can reach it and whether the address is HTTPS.</p>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <a href="#pick">Which one to pick</a>
+      <a href="#server">The server</a>
+      <a href="#lan">LAN only</a>
+      <a href="#tailscale">Tailscale</a>
+      <a href="#proxy">Reverse proxy</a>
+      <a href="#cloudflare">Cloudflare Tunnel</a>
+      <a href="#security">Security</a>
+      <a href="#other-proxies">Other proxies</a>
+    </nav>
+    <div class="prose">
+
+      <h2 id="pick">Which one to pick</h2>
+      <div class="table-scroll"><table>
+        <tr><th>Setup</th><th>Who can reach it</th><th>HTTPS</th><th>What you need</th></tr>
+        <tr><td><a href="#lan">LAN only</a></td><td>Devices on your home network</td><td>No</td><td>Nothing extra</td></tr>
+        <tr><td><a href="#tailscale">Tailscale</a></td><td>Your devices anywhere, each with the Tailscale app</td><td>Yes</td><td>A Tailscale account</td></tr>
+        <tr><td><a href="#proxy">Reverse proxy</a></td><td>Any browser, anywhere</td><td>Yes</td><td>A domain name, and a machine with a public address and ports 80 and 443 open</td></tr>
+        <tr><td><a href="#cloudflare">Cloudflare Tunnel</a></td><td>Any browser, anywhere</td><td>Yes</td><td>A domain managed by Cloudflare. No open ports.</td></tr>
+      </table></div>
+      <ul>
+        <li>If only you and your household listen, and you can install an app on each device, use Tailscale. The server is never exposed to the internet.</li>
+        <li>If people need to open it in a browser with nothing installed, or on a TV that cannot run Tailscale, use a reverse proxy.</li>
+        <li>If your internet provider gives you no public address and you have no VPS, use Tailscale or Cloudflare Tunnel. Read the <a href="#cloudflare-limits">Cloudflare terms about audio</a> before choosing the tunnel.</li>
+      </ul>
+      <p>HTTPS matters for more than privacy. Browsers only run the app's service worker on an HTTPS address or on <code>localhost</code>. Over plain HTTP at an address such as <code>http://192.168.1.20:8585</code> the player works, but downloads for offline play and the offline copy of the app do not, and Chrome on Android will not offer to install it as an app.</p>
+
+      <h2 id="server">The server</h2>
+      <p>Every setup below starts from this. You need <a href="https://docs.docker.com/get-docker/">Docker</a> on a machine that stays on.</p>
+      <ol class="steps">
+        <li>Make a folder and download the setup file into it:
+          <pre><code>mkdir localhostmusic &amp;&amp; cd localhostmusic
+curl -O https://raw.githubusercontent.com/localhostmusic/localhostmusic/main/docker-compose.yml</code></pre>
+        </li>
+        <li>Open <code>docker-compose.yml</code> and change <code>./music</code> to the folder that holds your music.</li>
+        <li>Start it:
+          <pre><code>docker compose up -d</code></pre>
+        </li>
+        <li>Read the admin password from the log. It is created and printed once, on the first start:
+          <pre><code>docker compose logs localhostmusic</code></pre>
+        </li>
+        <li>Open <code>http://localhost:8585</code> on that machine and sign in as <code>admin</code>.</li>
+      </ol>
+      <p>The server listens on port 8585 and speaks plain HTTP. It has to be served at the top of its address: <code>music.example.com</code> works, <code>example.com/music</code> does not.</p>
+      <p>After you edit <code>docker-compose.yml</code>, run <code>docker compose up -d</code> again to apply the change.</p>
+
+      <h2 id="lan">LAN only</h2>
+      <p>The server is reachable from devices on the same network and from nowhere else.</p>
+      <ol class="steps">
+        <li>Find the machine's address on your network. On Linux:
+          <pre><code>hostname -I</code></pre>
+          The first address, for example <code>192.168.1.20</code>, is the one to use. A NAS shows its address in its network settings.
+        </li>
+        <li>In your router, reserve that address for the machine. Routers call this a DHCP reservation or a static lease. Without it the address can change after a restart.</li>
+        <li>On a phone, TV or another computer, open <code>http://192.168.1.20:8585</code> with your own address and sign in. TVs use <code>http://192.168.1.20:8585/tv</code>. If the page does not load, check that a firewall on the server machine is not blocking TCP port 8585.</li>
+      </ol>
+      <p>Leave <code>TRUST_PROXY</code> and <code>COOKIE_SECURE</code> unset. Do not forward port 8585 on your router: that would put a plain HTTP sign-in page on the internet.</p>
+
+      <h2 id="tailscale">Tailscale</h2>
+      <p><a href="https://tailscale.com">Tailscale</a> joins your devices into a private network that works from anywhere. The server gets an HTTPS address that only those devices can open.</p>
+      <ol class="steps">
+        <li>Install Tailscale on the server machine and connect it. On Linux:
+          <pre><code>curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up</code></pre>
+          The second command prints a link. Open it and sign in to add the machine to your account. Other systems are listed on Tailscale's <a href="https://tailscale.com/kb/1347/installation">install page</a>.
+        </li>
+        <li>Install the Tailscale app on each phone and computer you will listen on, and sign in with the same account.</li>
+        <li>Turn on HTTPS certificates. In the Tailscale admin console, open the <strong>DNS</strong> page, enable <strong>MagicDNS</strong> if it is off, and under <strong>HTTPS Certificates</strong> select <strong>Enable HTTPS</strong>. The steps are in <a href="https://tailscale.com/kb/1153/enabling-https">Tailscale's HTTPS guide</a>.</li>
+        <li>On the server machine, publish port 8585 inside your Tailscale network:
+          <pre><code>sudo tailscale serve --bg 8585</code></pre>
+          It prints the address, which looks like <code>https://machine-name.tailnet-name.ts.net</code>. With <code>--bg</code> it keeps running after you close the terminal.
+        </li>
+        <li>Open that address on any device that has Tailscale connected, and sign in.</li>
+      </ol>
+      <div class="callout"><p><strong>Machine names become public.</strong> Every HTTPS certificate is recorded in a public ledger, including the machine name and your Tailscale network name. Rename the machine first if its name is something you would not publish. Tailscale explains this in the <a href="https://tailscale.com/kb/1153/enabling-https">HTTPS guide</a>.</p></div>
+      <p>To see what is being served, or to stop it:</p>
+      <pre><code>tailscale serve status
+sudo tailscale serve reset</code></pre>
+      <p><code>tailscale serve</code> is only reachable inside your Tailscale network. Its sibling <code>tailscale funnel</code> publishes to the whole internet; this guide does not use it. Someone outside your account can open the address after you share the machine with them, as described in the <a href="https://tailscale.com/kb/1312/serve">Serve documentation</a>.</p>
+      <h3>Marking the cookie secure</h3>
+      <p>The setup above works as it is. <code>tailscale serve</code> also tells the server that the visitor used HTTPS and which device they came from (<a href="https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go">source</a>). The server only believes that when <code>TRUST_PROXY</code> is set, and it should only be set when nothing else can reach port 8585. To do both, change these two lines in <code>docker-compose.yml</code>:</p>
+      <pre><code>    ports: ["127.0.0.1:8585:8585"]
+    environment:
+      TRUST_PROXY: "1"</code></pre>
+      <p>The sign-in cookie is then sent over HTTPS only, and the sign-in limiter counts each device separately. The cost is that <code>http://192.168.1.20:8585</code> stops working, so a TV without Tailscale can no longer connect. If you need that address, leave both lines as they were.</p>
+
+      <h2 id="proxy">Reverse proxy</h2>
+      <p>A reverse proxy is a web server that holds the HTTPS certificate and passes requests to Localhost Music. Before you start you need:</p>
+      <ul>
+        <li>a domain name, with a DNS <code>A</code> record such as <code>music.example.com</code> pointing at the machine's public address;</li>
+        <li>ports 80 and 443 reaching the machine. On a VPS, open them in the provider's firewall. At home, forward both ports on your router to the machine. If your provider shares one public address among customers (CGNAT), forwarding cannot work; use Tailscale or Cloudflare Tunnel.</li>
+      </ul>
+
+      <h3 id="caddy">Caddy</h3>
+      <p><a href="https://caddyserver.com">Caddy</a> gets and renews the certificate by itself. Run it next to the server in the same <code>docker-compose.yml</code>.</p>
+      <ol class="steps">
+        <li>Replace the contents of <code>docker-compose.yml</code> with this, and change <code>./music</code> to your music folder:
+          <pre><code>services:
+  localhostmusic:
+    image: ghcr.io/localhostmusic/localhostmusic:latest
+    restart: unless-stopped
+    environment:
+      ADMIN_USER: "admin"
+      TRUST_PROXY: "1"
+    volumes:
+      - ./music:/music
+      - lhm-data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  lhm-data:
+  caddy-data:
+  caddy-config:</code></pre>
+          The <code>localhostmusic</code> service has no <code>ports</code> line any more, so the only way in is through Caddy.
+        </li>
+        <li>In the same folder, create a file named <code>Caddyfile</code> with your own domain:
+          <pre><code>music.example.com {
+	reverse_proxy localhostmusic:8585
+}</code></pre>
+        </li>
+        <li>Start both:
+          <pre><code>docker compose up -d</code></pre>
+        </li>
+        <li>Open <code>https://music.example.com</code>. The first load can take a few seconds while Caddy gets the certificate. If it fails, <code>docker compose logs caddy</code> shows why; the usual causes are a DNS record that does not point at the machine yet, or a closed port 80 or 443.</li>
+      </ol>
+      <p>Those two lines of Caddyfile are enough, for these reasons:</p>
+      <ul>
+        <li>Caddy redirects HTTP to HTTPS and manages the certificate (<a href="https://caddyserver.com/docs/automatic-https">Automatic HTTPS</a>).</li>
+        <li>It proxies WebSockets without configuration. Connect and listening together use one, at <code>/api/connect</code>.</li>
+        <li>It sets <code>X-Forwarded-For</code> and <code>X-Forwarded-Proto</code> itself and ignores values sent by the visitor, so <code>TRUST_PROXY=1</code> is safe (<a href="https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults">reverse_proxy defaults</a>).</li>
+        <li>It has no upload size limit and no response timeout by default, and it does not store responses on disk.</li>
+      </ul>
+      <p>If Caddy is installed on the machine instead of running in Docker, keep the server's port private with <code>ports: ["127.0.0.1:8585:8585"]</code> and use <code>reverse_proxy 127.0.0.1:8585</code>.</p>
+
+      <h3 id="nginx">nginx</h3>
+      <p>This assumes nginx is installed on the machine, and the server's port is published to that machine only. In <code>docker-compose.yml</code>:</p>
+      <pre><code>    ports: ["127.0.0.1:8585:8585"]
+    environment:
+      TRUST_PROXY: "1"</code></pre>
+      <ol class="steps">
+        <li>Create <code>/etc/nginx/conf.d/music.conf</code> with your own domain. On Debian and Ubuntu, <code>/etc/nginx/sites-available/</code> with a link in <code>sites-enabled/</code> works the same way.
+          <pre><code>map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name music.example.com;
+
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8585;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_buffering off;
+        proxy_read_timeout 1800s;
+    }
+}</code></pre>
+        </li>
+        <li>Check the file and load it:
+          <pre><code>sudo nginx -t
+sudo systemctl reload nginx</code></pre>
+        </li>
+        <li>Get a certificate with <a href="https://certbot.eff.org">Certbot</a>. It edits the file above to add HTTPS and a redirect from HTTP, and renews the certificate by itself:
+          <pre><code>sudo certbot --nginx -d music.example.com</code></pre>
+        </li>
+        <li>Open <code>https://music.example.com</code>.</li>
+      </ol>
+      <p>What each setting is for:</p>
+      <div class="table-scroll"><table>
+        <tr><th>Setting</th><th>Why</th></tr>
+        <tr><td><code>client_max_body_size 10m</code></td><td>Profile pictures, playlist covers and artist photos are uploaded as one request of up to 8 MB. nginx stops at 1 MB by default and answers 413.</td></tr>
+        <tr><td><code>Upgrade</code>, <code>Connection</code>, <code>proxy_http_version 1.1</code></td><td>Lets the WebSocket at <code>/api/connect</code> through. Without them, Connect, listening together and the list of who is online do not work.</td></tr>
+        <tr><td><code>X-Forwarded-For $remote_addr</code></td><td>Gives the server the visitor's real address for the sign-in limiter. <code>$remote_addr</code> replaces anything the visitor sent. The common <code>$proxy_add_x_forwarded_for</code> keeps the visitor's own value in front, which lets them fake their address.</td></tr>
+        <tr><td><code>X-Forwarded-Proto $scheme</code></td><td>Tells the server the visitor used HTTPS, so the sign-in cookie is marked secure.</td></tr>
+        <tr><td><code>proxy_buffering off</code></td><td>By default nginx reads a whole song from the server at full speed and spools it to a temporary file. Turning that off sends audio straight through, keeps the admin's stream speed limit working, and suits internet radio, which never ends.</td></tr>
+        <tr><td><code>proxy_read_timeout 1800s</code></td><td>When a device asks for a smaller converted stream, the server sends nothing until the conversion is done. A long file such as an audiobook can take longer than nginx's default 60 seconds. The server gives up on a conversion after 30 minutes, so this matches it.</td></tr>
+      </table></div>
+
+      <h3 id="vps-front">Music at home, VPS in front</h3>
+      <p>If the music lives at home and a VPS is only the public entrance, run Localhost Music at home and the proxy on the VPS, and join the two machines with a private link such as Tailscale or WireGuard. Point the proxy at the home machine's address on that link, for example <code>reverse_proxy 100.101.102.103:8585</code>, and set <code>TRUST_PROXY=1</code> at home. Nothing needs to be forwarded on the home router.</p>
+
+      <h2 id="cloudflare">Cloudflare Tunnel</h2>
+      <p>A small program, <code>cloudflared</code>, runs next to the server and connects out to Cloudflare. Visitors reach Cloudflare over HTTPS and Cloudflare sends the requests down that connection. You need a Cloudflare account and a <a href="https://developers.cloudflare.com/fundamentals/manage-domains/add-site/">domain added to Cloudflare</a>.</p>
+      <ol class="steps">
+        <li>In the Cloudflare dashboard, go to <strong>Networking</strong>, <strong>Tunnels</strong> and select <strong>Create Tunnel</strong>. Give it a name and select <strong>Create Tunnel</strong> again. These steps follow Cloudflare's <a href="https://developers.cloudflare.com/tunnel/setup">tunnel setup guide</a>; follow that page if the dashboard has changed.</li>
+        <li>The dashboard shows an install command that ends in a long token. Copy the token.</li>
+        <li>Replace the contents of <code>docker-compose.yml</code> with this. Change <code>./music</code> to your music folder and paste the token in place of <code>YOUR_TUNNEL_TOKEN</code>:
+          <pre><code>services:
+  localhostmusic:
+    image: ghcr.io/localhostmusic/localhostmusic:latest
+    restart: unless-stopped
+    environment:
+      ADMIN_USER: "admin"
+      TRUST_PROXY: "1"
+    volumes:
+      - ./music:/music
+      - lhm-data:/data
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token YOUR_TUNNEL_TOKEN
+
+volumes:
+  lhm-data:</code></pre>
+          The token lets anyone run your tunnel, so keep this file private.
+        </li>
+        <li>Start both:
+          <pre><code>docker compose up -d</code></pre>
+          The tunnel appears on the Tunnels page with the status <strong>Healthy</strong>.
+        </li>
+        <li>Select the tunnel, and under <strong>Routes</strong> select <strong>Add route</strong>, then <strong>Published application</strong>. Under <strong>Hostname</strong> enter a subdomain such as <code>music</code> and pick your domain. For <strong>Service URL</strong> enter <code>http://localhostmusic:8585</code>. Select <strong>Add route</strong>.</li>
+        <li>Turn on <strong>Always Use HTTPS</strong> under <strong>SSL/TLS</strong>, <strong>Edge Certificates</strong>, so nobody signs in over plain HTTP (<a href="https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/">Cloudflare's instructions</a>).</li>
+        <li>Open <code>https://music.example.com</code> and sign in.</li>
+      </ol>
+
+      <h3 id="cloudflare-limits">Limits to know about</h3>
+      <ul>
+        <li><strong>Terms about audio.</strong> Cloudflare's terms for its CDN on Free, Pro and Business plans say it may disable or limit the service if you use it "to serve video or a disproportionate percentage of pictures, audio files, or other large files" without one of its paid media services. A music server sends mostly audio. Read the <a href="https://www.cloudflare.com/service-specific-terms-application-services/#content-delivery-network-terms">Content Delivery Network section of the terms</a> and decide for yourself. Tailscale and a reverse proxy have no such clause.</li>
+        <li><strong>Do not add a rule that caches everything.</strong> By default Cloudflare caches by file extension and does not cache HTML or JSON (<a href="https://developers.cloudflare.com/cache/concepts/default-cache-behavior/">default cache behaviour</a>). The addresses for songs, covers and the rest of the API have no file extension, so they are not cached; the app's own script and style files are, and they are the same for everyone. The server marks its answers as private, and a cache-everything rule overrides that. A rule that covers <code>/api/</code> or <code>/rest/</code> could hand one person's library, playlists or audio to another person.</li>
+        <li><strong>Uploads.</strong> Cloudflare rejects request bodies over 100 MB on Free and Pro plans (<a href="https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/">error 413</a>). The largest upload the app makes is an 8 MB picture.</li>
+        <li><strong>Slow first byte.</strong> Cloudflare waits 125 seconds for the server to start answering, then returns error 524 (<a href="https://developers.cloudflare.com/fundamentals/reference/connection-limits/">connection limits</a>). When a device asks for a smaller converted stream, the server sends nothing until the conversion is done. A song usually converts in a few seconds. A very long file, such as a single-file audiobook, can fail the first time it is converted.</li>
+        <li><strong>WebSockets.</strong> Connect and listening together use a WebSocket. Cloudflare proxies WebSockets on all plans without extra configuration (<a href="https://developers.cloudflare.com/network/websockets/">WebSockets</a>).</li>
+        <li><strong>The address limiter can be dodged.</strong> When a visitor sends their own <code>X-Forwarded-For</code> header, Cloudflare adds to it instead of replacing it (<a href="https://developers.cloudflare.com/fundamentals/reference/http-headers/">Cloudflare HTTP headers</a>), and the server reads the visitor's value. The limit of 10 failed sign-ins per account in 15 minutes does not depend on the address and still applies. Use strong passwords.</li>
+      </ul>
+
+      <h2 id="security">Security</h2>
+      <p>These apply to every setup that can be reached from outside your home.</p>
+      <ul>
+        <li><strong>Admin password.</strong> <code>ADMIN_PASSWORD</code> is read only when the first account is created. If you chose a weak one, change it in the app under <strong>Account, Password</strong>. Give every person their own account with a strong password. There is no public sign-up.</li>
+        <li><strong>Set <code>TRUST_PROXY=1</code> behind a proxy, and only there.</strong> With it, the server reads the visitor's address and the HTTPS flag from headers the proxy adds. Without it behind a proxy, every visitor looks like the proxy, and the sign-in cookie is not marked secure. With it on a server that visitors can reach directly, anyone can fake those headers. The compose files above keep port 8585 away from the network for this reason.</li>
+        <li><strong>Pictures are public.</strong> Album covers, playlist covers and artist photos can be fetched without signing in, so that lock screens and car displays can show them. Anyone who can reach the server can see them. Songs, playlists and everything else need an account.</li>
+        <li><strong>Keep the user list off.</strong> Leave <strong>Show all users on the sign-in page</strong> turned off under Settings, Users. When it is on, the names and profile pictures of all users are visible to anyone who can open the sign-in page.</li>
+        <li><strong>Sign-in limits.</strong> After 10 failed sign-ins for one account, or 50 from one address, further attempts are refused for up to 15 minutes.</li>
+        <li><strong>Subsonic apps.</strong> A Subsonic app sends its credentials with every request, and some send the password in the address itself. Give those apps the HTTPS address only.</li>
+        <li><strong>Updates.</strong> Admins are told in the app when a new version is out. Updating is described under <a href="docs.html#updates">Updates</a> in the docs.</li>
+      </ul>
+      <p>In the desktop, Android and TV apps, enter the HTTPS address as the server address.</p>
+
+      <h2 id="other-proxies">Other proxies</h2>
+      <p>For Traefik, HAProxy, a NAS's built-in proxy or anything else, this is what the server needs from whatever sits in front of it.</p>
+      <div class="table-scroll"><table>
+        <tr><th>Need</th><th>Detail</th></tr>
+        <tr><td>Upstream</td><td>Plain HTTP on port 8585, or the value of <code>PORT</code>. Served at the top of a hostname, not under a path.</td></tr>
+        <tr><td>WebSocket</td><td>One endpoint, <code>/api/connect</code>, used by Connect, listening together and the list of who is online. The server pings it every 30 seconds, so an idle timeout above that is enough. The server does not use server-sent events.</td></tr>
+        <tr><td>Range requests</td><td>Audio is served with byte ranges for seeking. Pass the <code>Range</code> request header and the 206 response through unchanged.</td></tr>
+        <tr><td>Upload size</td><td>Allow request bodies of at least 8 MB plus some headroom. Only picture uploads need it; every other request is under 1 MB.</td></tr>
+        <tr><td>First-byte timeout</td><td>A converted stream sends nothing until its conversion finishes, which the server caps at 30 minutes. A song usually takes a few seconds; a long audiobook takes longer.</td></tr>
+        <tr><td>Buffering</td><td>Turn off response buffering to disk. Internet radio is an endless response.</td></tr>
+        <tr><td>Headers</td><td>Set <code>X-Forwarded-For</code> to the visitor's address and <code>X-Forwarded-Proto</code> to <code>https</code>, replacing anything the visitor sent, and set <code>TRUST_PROXY=1</code> on the server.</td></tr>
+        <tr><td>Caching</td><td>Do not cache anything under <code>/api/</code> or <code>/rest/</code>.</td></tr>
+        <tr><td>Compression</td><td>Optional. The server already compresses its own text responses.</td></tr>
+      </table></div>
+      <p>All server settings are listed under <a href="https://github.com/localhostmusic/localhostmusic#configuration">Configuration</a> in the README.</p>
+    </div>
+  </div>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>Localhost Music is free and open source, under the GNU AGPL v3.</span>
+    <span><a href="https://github.com/localhostmusic/localhostmusic">Source</a> · <a href="https://github.com/localhostmusic/localhostmusic/issues">Report a problem</a> · <a href="https://github.com/localhostmusic/localhostmusic/blob/main/THIRD-PARTY-NOTICES.md">Credits</a></span>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>

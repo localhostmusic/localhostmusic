@@ -21,6 +21,7 @@
     <a class="brand" href="./"><img src="logo.svg" alt=""><b>localhost<span>music</span></b></a>
     <nav class="nav" aria-label="Main">
       <a href="get-started.html">Get started</a>
+      <a href="deploy.html">Deploy</a>
       <a href="docs.html" aria-current="page">Docs</a>
       <a href="changelog.html">Changelog</a>
       <a href="https://github.com/localhostmusic/localhostmusic">GitHub</a>
@@ -94,7 +95,7 @@
 
       <h2 id="phone">Phones</h2>
       <p>Open your server's address in the phone's browser and sign in. Then use <strong>Add to Home Screen</strong> (Share menu on iPhone, the browser menu on Android) to get an app icon that opens full screen.</p>
-      <p>Playback continues with the screen locked, with controls on the lock screen. Songs you download in the app stay available without a connection.</p>
+      <p>Playback continues with the screen locked, with controls on the lock screen. Songs you download in the app stay available without a connection. Downloads need the server's address to be HTTPS; the <a href="deploy.html">deployment guide</a> shows how to get one.</p>
 
       <h2 id="tv">TVs</h2>
       <p>Any TV with a browser can open your server's address followed by <code>/tv</code>, for example <code>http://192.168.1.20:8585/tv</code>. That page is built for a remote control.</p>
@@ -121,13 +122,13 @@ docker compose up -d</code></pre>
       <p>Stop the app or server, copy that folder somewhere safe, and start it again. To restore, put the folder back.</p>
 
       <h2 id="internet">Outside your home</h2>
-      <p>To reach a server from outside your network, put it behind a reverse proxy that provides HTTPS, such as Caddy or nginx, and:</p>
+      <p>The <a href="deploy.html">deployment guide</a> has step-by-step setups for Tailscale, a reverse proxy with Caddy or nginx, and Cloudflare Tunnel. Whichever you use to reach a server from outside your network, give it HTTPS, and:</p>
       <ul>
         <li>set <code>TRUST_PROXY=1</code>, so the sign-in limiter sees real addresses and cookies are marked secure;</li>
         <li>use a strong admin password;</li>
         <li>keep <strong>Show all users on the sign-in page</strong> turned off.</li>
       </ul>
-      <p>Album covers and artist photos can be fetched without signing in, so that lock screens and car displays can show them. Everything else needs an account.</p>
+      <p>Album covers, playlist covers and artist photos can be fetched without signing in, so that lock screens and car displays can show them. Songs, playlists and everything else need an account.</p>
 
       <h2 id="trouble">Troubleshooting</h2>
       <h3>My phone or TV can't reach the app on my computer</h3>

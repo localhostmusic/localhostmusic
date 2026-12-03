@@ -21,6 +21,7 @@
     <a class="brand" href="./"><img src="logo.svg" alt=""><b>localhost<span>music</span></b></a>
     <nav class="nav" aria-label="Main">
       <a href="get-started.html" aria-current="page">Get started</a>
+      <a href="deploy.html">Deploy</a>
       <a href="docs.html">Docs</a>
       <a href="changelog.html">Changelog</a>
       <a href="https://github.com/localhostmusic/localhostmusic">GitHub</a>
@@ -114,7 +115,7 @@ DATA_DIR=/path/to/a/folder/for/its/data \
 node dist/index.js</code></pre>
       <p>The first start prints the admin password once. Open <code>http://localhost:8585</code> and sign in as <code>admin</code>. Use the same Node.js version to install and to run; if you upgrade Node.js, run <code>npm ci</code> in <code>server</code> again.</p>
 
-      <div class="callout"><p><strong>Before opening a server to the internet:</strong> put it behind HTTPS with a reverse proxy, set <code>TRUST_PROXY=1</code>, and change the admin password. The <a href="docs.html#internet">docs</a> have the details.</p></div>
+      <div class="callout"><p><strong>Before opening a server to the internet:</strong> put it behind HTTPS with a reverse proxy, set <code>TRUST_PROXY=1</code>, and change the admin password. The <a href="deploy.html">deployment guide</a> has complete setups for Tailscale, Caddy, nginx and Cloudflare Tunnel.</p></div>
     </div>
   </div>
 </div>
