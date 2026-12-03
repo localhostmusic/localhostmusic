@@ -195,6 +195,34 @@ describe("WebAudioEngine early seek", () => {
     expect(el.currentTime).toBe(42); // the target survived
   });
 
+  it("keeps a resumed track silent until it has reached its saved position", () => {
+    const { engine, el } = fresh(0); // restored after a relaunch: no metadata yet
+    engine.seek(90); // the saved position, waiting for metadata
+    engine.play(); // the tap on Resume
+    expect(el.muted).toBe(true); // the top of the track must not be heard
+
+    Object.defineProperty(el, "readyState", { value: 4, configurable: true });
+    el.dispatchEvent(new Event("loadedmetadata"));
+    el.dispatchEvent(new Event("canplay"));
+    expect(el.currentTime).toBe(90);
+    expect(el.muted).toBe(false);
+  });
+
+  it("lets the sound through if the saved position is never reached", () => {
+    const { engine, el } = fresh(0);
+    engine.seek(90);
+    engine.play();
+    expect(el.muted).toBe(true);
+    vi.advanceTimersByTime(6000);
+    expect(el.muted).toBe(false);
+  });
+
+  it("does not silence a track that starts from the top", () => {
+    const { engine, el } = fresh(0);
+    engine.play();
+    expect(el.muted).toBe(false);
+  });
+
   it("seeks straight away once metadata is in", () => {
     const { engine, el } = fresh(1);
     engine.seek(30);

@@ -192,7 +192,7 @@ export class WebAudioEngine implements AudioEngine {
   // interaction, not by which is playing, but never picks a muted one.
   private syncMute(): void {
     this.elems.forEach((el, i) => {
-      const audible = i === this.activeIdx || this.crossfading;
+      const audible = (i === this.activeIdx && !this.seekHold) || this.crossfading;
       try { if (el.muted === audible) el.muted = !audible; } catch { /* */ }
     });
   }
@@ -274,6 +274,27 @@ export class WebAudioEngine implements AudioEngine {
   }
   private resetElementSource(idx: number) { this.revokeObjUrl(idx); }
 
+  // Playback that starts with a resume position still to reach is kept silent until
+  // the seek lands. play() has to be called inside the tap, before the browser has
+  // the metadata a seek needs, and a browser that cannot seek yet (iOS, while the
+  // file is still arriving) would otherwise play the top of the track for a moment
+  // and then jump. Never held for long: a seek that does not land in a few seconds
+  // lets the sound through wherever playback is.
+  private seekHold = false;
+  private seekHoldTimer?: ReturnType<typeof setTimeout>;
+  private holdForSeek() {
+    if (this.seekHold) return;
+    this.seekHold = true;
+    this.syncMute();
+    this.seekHoldTimer = setTimeout(() => { dlog("audio seek hold timed out"); this.releaseSeekHold(); }, 6000);
+  }
+  private releaseSeekHold() {
+    clearTimeout(this.seekHoldTimer);
+    if (!this.seekHold) return;
+    this.seekHold = false;
+    this.syncMute();
+  }
+
   // Resume-seek that survives a src change or reload.
   private clearPendingSeek() { this.pendingSeek?.(); this.pendingSeek = null; }
   private seekOnMeta(audio: HTMLAudioElement, at: number) {
@@ -286,6 +307,7 @@ export class WebAudioEngine implements AudioEngine {
       audio.removeEventListener("canplay", onCanPlay);
       audio.removeEventListener("seeked", onSeeked);
       if (this.pendingSeek === cleanup) this.pendingSeek = null;
+      this.releaseSeekHold();
     };
     const finish = () => {
       if (this.pendingSeek !== cleanup || audio !== this.active || audio.readyState < 1 || audio.seeking || Math.abs(audio.currentTime - at) > 1.5) return;
@@ -416,6 +438,8 @@ export class WebAudioEngine implements AudioEngine {
   private clearStartGate() { if (this.startGate) { this.startGate(); this.startGate = null; } }
   private safePlay(audio: HTMLMediaElement) {
     const gen = this.loadGen;
+    // Starting with a resume position still to reach: silent until it is reached.
+    if (audio === this.active && this.pendingSeek && (this.positionTarget ?? 0) > 1) this.holdForSeek();
     try {
       const result = audio.play();
       result?.then(() => {
