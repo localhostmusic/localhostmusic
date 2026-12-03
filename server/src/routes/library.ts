@@ -74,7 +74,8 @@ export async function libraryRoutes(app: FastifyInstance) {
   // Music albums. Audiobooks are served by /api/audiobooks.
   app.get("/api/albums", guard, async () =>
     app.db.prepare(
-      `SELECT al.id, al.title, al.year, al.artist_id, ar.name AS artist, ${albumLossless}
+      `SELECT al.id, al.title, al.year, al.artist_id, ar.name AS artist, ${albumLossless},
+              (SELECT MAX(t.added_at) FROM tracks t WHERE t.album_id = al.id) AS added
        FROM albums al LEFT JOIN artists ar ON ar.id = al.artist_id
        WHERE COALESCE(al.is_audiobook, 0) = 0
          AND EXISTS (SELECT 1 FROM tracks WHERE tracks.album_id = al.id)

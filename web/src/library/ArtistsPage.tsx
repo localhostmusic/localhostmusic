@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { ArtistAvatar } from "./ArtistAvatar";
 import { MarqueeText } from "../ui/MarqueeText";
 import { SkeletonCards } from "../ui/Skeleton";
-import { useProgressive } from "../ui/useProgressive";
+import { useWindowedGrid } from "../ui/useWindowedGrid";
+import { AlphaRail } from "../ui/AlphaRail";
+import { letterIndex } from "../ui/letters";
 import { DownloadedFilter, useDownloadFilter } from "../downloads/DownloadedFilter";
+
+const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 export function ArtistsPage({ onOpenArtist }: { onOpenArtist: (id: number, name: string) => void }) {
   const [artists, setArtists] = useState<any[]>([]);
@@ -13,31 +17,44 @@ export function ArtistsPage({ onOpenArtist }: { onOpenArtist: (id: number, name:
 
   useEffect(() => { api.getArtists().then(setArtists).finally(() => setLoaded(true)); }, []);
 
-  const shown = dlOnly ? artists.filter(a => artistNames.has(String(a.name).trim().toLowerCase())) : artists;
-  const { visible, more, sentinel } = useProgressive(shown, "artists");
+  // Sorted here, not by the server: its order puts lowercase and accented names last.
+  const shown = useMemo(() => {
+    const list = dlOnly ? artists.filter(a => artistNames.has(String(a.name).trim().toLowerCase())) : artists;
+    return [...list].sort((a, b) => collator.compare(String(a.name ?? ""), String(b.name ?? "")));
+  }, [artists, dlOnly, artistNames]);
+
+  const { gridRef, visible, style, viewH, scrollToIndex } = useWindowedGrid(shown);
+  const letters = useMemo(() => letterIndex(shown, a => a.name), [shown]);
 
   return (
     <div className="page">
-      <header className="page-head">
-      </header>
-      <DownloadedFilter />
-
-      <div className="artist-grid">
-        {visible.map(a => (
-          <button key={a.id} className="artist-card" onClick={() => onOpenArtist(a.id, a.name)}>
-            <ArtistAvatar id={a.id} name={a.name} />
-            <MarqueeText className="artist-name" text={a.name} />
-          </button>
-        ))}
-        {!loaded && shown.length === 0 && <SkeletonCards count={12} kind="artist" />}
-        {loaded && shown.length === 0 && (
-          <p className="muted">
-            {dlOnly ? "Nothing downloaded on this device yet. Open an album and hit Download to keep it here."
-              : "No music found yet. Add files to your music folder and rescan in Settings."}
-          </p>
-        )}
+      <AlphaRail index={letters} height={viewH} onJump={scrollToIndex} />
+      <div className="lib-tools">
+        <DownloadedFilter />
       </div>
-      {more && <div ref={sentinel} className="grid-sentinel" aria-hidden />}
+
+      {shown.length > 0
+        ? (
+          <div className="artist-grid" ref={gridRef} style={style}>
+            {visible.map(a => (
+              <button key={a.id} className="artist-card" onClick={() => onOpenArtist(a.id, a.name)}>
+                <ArtistAvatar id={a.id} name={a.name} />
+                <MarqueeText className="artist-name" text={a.name} />
+              </button>
+            ))}
+          </div>
+        )
+        : (
+          <div className="artist-grid">
+            {!loaded && <SkeletonCards count={12} kind="artist" />}
+            {loaded && (
+              <p className="muted">
+                {dlOnly ? "Nothing downloaded on this device yet. Open an album and hit Download to keep it here."
+                  : "No music found yet. Add files to your music folder and rescan in Settings."}
+              </p>
+            )}
+          </div>
+        )}
     </div>
   );
 }
