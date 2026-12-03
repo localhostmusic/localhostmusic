@@ -56,6 +56,10 @@ export function buildApp(db?: Database.Database): FastifyInstance {
     catch { return reply.code(401).send({ error: "unauthorized" }); }
   });
   app.addHook("onSend", async (req, reply, payload) => {
+    // Answers are per person. A shared cache in front of the server (a CDN told to
+    // cache everything) must not hand one person's library or audio to another.
+    if ((req.url.startsWith("/api/") || req.url.startsWith("/rest/")) && !reply.hasHeader("cache-control"))
+      reply.header("cache-control", "private");
     if (req.url.startsWith("/api/") && !req.url.startsWith("/api/stream/")) {
       const row = app.db.prepare("SELECT value FROM app_settings WHERE key='_library_revision'").get() as { value: string } | undefined;
       if (row) reply.header("x-lhm-library-revision", row.value);
