@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { api, onCacheClear, isLibraryMutation } from "./api";
 import { LoginPage } from "./auth/LoginPage";
 import { PlayerProvider } from "./player/PlayerProvider";
@@ -12,6 +12,9 @@ import { StayReachable } from "./player/StayReachable";
 import { KeyboardShortcuts } from "./player/KeyboardShortcuts";
 import { Sidebar, navRoot, NAV, type ViewName } from "./ui/Sidebar";
 import { PageTabs, tabGroupOf, TAB_GROUPS } from "./ui/PageTabs";
+import { PageToolsContext } from "./ui/pageTools";
+import { MyAvatar } from "./ui/MyAvatar";
+import { NotificationsBell } from "./ui/NotificationsBell";
 import { SearchBar } from "./ui/SearchBar";
 import { useTypeToSearch } from "./ui/useTypeToSearch";
 import { preloadAlbumColors } from "./ui/artColors";
@@ -188,7 +191,93 @@ export default function App() {
   const onContentScroll = () => {
     if (restoringRef.current) return;                 // ignore our own programmatic scroll
     const el = contentRef.current;
-    if (el) scrollPos.current.set(curIdxRef.current, el.scrollTop);
+    if (!el) return;
+    scrollPos.current.set(curIdxRef.current, el.scrollTop);
+    // Phone header drawer: slides away as the page scrolls down, and is open again
+    // at the very top. In between it only moves when asked (its handle, or a pull).
+    const top = el.scrollTop;
+    if (top <= 0) setDrawer(true);
+    else if (top > lastTop.current + 4 && top > 48) setDrawer(false);
+    lastTop.current = top;
+  };
+
+  // The shared header is a drawer on a phone: closed it shows the tabs and a handle,
+  // open it adds search and the page's own controls above them. It lies over the
+  // scroll area, which is padded by its open height, and closing slides the whole
+  // thing up by the height of the rows above the tabs. So it never moves the page
+  // under your finger, and moving it lays out nothing else and needs no React
+  // render (the open state lives on the element, not in state, because a render
+  // of the whole app at the start of the slide is what made it stutter).
+  const lastTop = useRef(0);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerSizer = useRef<ResizeObserver | null>(null);
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const drawerShift = useRef(0);
+  const measureDrawer = () => {
+    const el = drawerRef.current, host = el?.parentElement;
+    if (!el || !host) return;
+    const tabs = el.querySelector<HTMLElement>(".page-tabs");
+    // Whole pixels: a layer moved by a fraction of one draws its text soft and dim.
+    // A few pixels short of the tabs, so they keep some air under the status bar.
+    drawerShift.current = tabs ? Math.max(0, Math.round(tabs.offsetTop - (parseFloat(getComputedStyle(el).paddingTop) || 0) - 6)) : 0;
+    host.style.setProperty("--drawer-h", `${el.offsetHeight}px`);
+    host.style.setProperty("--drawer-shift", `${drawerShift.current}px`);
+  };
+  const setDrawer = (open: boolean) => {
+    const el = drawerRef.current;
+    if (!el || (el.dataset.open !== "0") === open) return;
+    if (!open) measureDrawer();
+    el.dataset.open = open ? "1" : "0";
+    el.querySelector(".drawer-handle")?.setAttribute("aria-expanded", String(open));
+  };
+  // Its open height pads the scroll area; the height of what sits above the tabs is
+  // how far it slides. Measured when it mounts, when its size changes, and each
+  // time it is about to close.
+  const drawerEl = useCallback((el: HTMLElement | null) => {
+    drawerSizer.current?.disconnect();
+    drawerRef.current = el;
+    if (!el) return;
+    measureDrawer();
+    if (typeof ResizeObserver !== "function") return;
+    drawerSizer.current = new ResizeObserver(measureDrawer);
+    drawerSizer.current.observe(el);
+  }, []);
+  // A place you have just opened shows its whole header.
+  useEffect(() => { setDrawer(true); }, [hist.idx]);
+  // A pull on the drawer moves it with the finger, then it settles open or closed.
+  const drawerDrag = useRef<{ y: number; base: number; at: number; moving: boolean } | null>(null);
+  const drawerHandlers = {
+    onTouchStart: (e: React.TouchEvent) => {
+      const closed = drawerRef.current?.dataset.open === "0";
+      if (!closed) measureDrawer();
+      const base = closed ? -drawerShift.current : 0;
+      drawerDrag.current = { y: e.touches[0].clientY, base, at: base, moving: false };
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const d = drawerDrag.current, el = drawerRef.current;
+      if (!d || !el) return;
+      const dy = e.touches[0].clientY - d.y;
+      if (!d.moving && Math.abs(dy) < 8) return;   // a tap on something inside it
+      d.moving = true;
+      d.at = Math.max(-drawerShift.current, Math.min(0, d.base + dy));
+      el.dataset.dragging = "1";
+      el.style.transform = `translate3d(0, ${Math.round(d.at)}px, 0)`;
+    },
+    onTouchEnd: () => {
+      const d = drawerDrag.current, el = drawerRef.current;
+      drawerDrag.current = null;
+      if (!d?.moving || !el) return;
+      delete el.dataset.dragging;
+      el.style.transform = "";
+      // Whichever way it was moved, once it has gone a fifth of the way.
+      const moved = d.at - d.base, enough = drawerShift.current / 5;
+      setDrawer(moved > enough ? true : moved < -enough ? false : d.base === 0);
+    },
+    onTouchCancel: () => {
+      const el = drawerRef.current;
+      drawerDrag.current = null;
+      if (el) { delete el.dataset.dragging; el.style.transform = ""; }
+    },
   };
   // Drop positions for entries at/after the new index (a forward push truncates the trail).
   const dropScrollFrom = (idx: number) => {
@@ -444,23 +533,46 @@ export default function App() {
           onAddTrackToPlaylist={addTrackToPlaylist}
         />
         <main className="content" {...pageSwipe.handlers}>
-          <MobileTopBar
-            title={({ home: "Music", artists: "Music", albums: "Music", genres: "Music", radio: "Music", artist: "Music", album: "Music", genre: "Music", audiobooks: "Audiobooks", audiobook: "Audiobooks", podcasts: "Podcasts", podcast: "Podcasts", podcastEpisode: "Podcasts", search: "Search", discover: "Discover", discoverArtist: "Discover", requests: "Discover", favorites: "Liked Songs", playlists: "Playlists", playlist: "Playlists", stats: "Your Listening", downloads: "Downloads", lyrics: "Your Lyrics", settings: "Settings", account: "Account" } as Record<string, string>)[view.name] ?? "Localhost Music"}
-            username={user.username} onOpenAccount={navigate}
-          />
-
-          {/* Shared header: search field on every browse page, plus the tab strip for places
-              that have one. Outside .content-inner so it does not scroll away. */}
-          {BROWSE.has(view.name) && (() => {
+          {(() => {
+            const title = ({ home: "Music", artists: "Music", albums: "Music", genres: "Music", radio: "Music", artist: "Music", album: "Music", genre: "Music", audiobooks: "Audiobooks", audiobook: "Audiobooks", podcasts: "Podcasts", podcast: "Podcasts", podcastEpisode: "Podcasts", search: "Search", discover: "Discover", discoverArtist: "Discover", requests: "Discover", favorites: "Liked Songs", playlists: "Playlists", playlist: "Playlists", stats: "Your Listening", downloads: "Downloads", lyrics: "Your Lyrics", settings: "Settings", account: "Account" } as Record<string, string>)[view.name] ?? "Localhost Music";
+            const topBar = <MobileTopBar title={title} username={user.username} onOpenAccount={navigate} />;
+            // Detail pages keep the plain phone title bar and bring their own header.
+            if (!BROWSE.has(view.name)) return topBar;
             const group = tabGroupOf(view.name);
             return (
-              <div className="content-top">
-                <div className="content-top-row">
-                  {group && <h1 className="page-title">{group === "music" ? "Music" : "Discover"}</h1>}
-                  <SearchBar value={query} onChange={onQuery} autoFocus={view.name === "search"} />
+              <header ref={drawerEl} className={`content-top top-drawer${group ? " tabbed" : ""}`} {...(group ? drawerHandlers : {})}>
+                {group ? (
+                  // Tabbed places need no title: the tabs and the highlighted nav
+                  // item already name them. On a phone this row is the avatar,
+                  // search and the bell; on a wide window only the search field,
+                  // which sits at the end of the tab row.
+                  <div className="drawer-top-row">
+                    <span className="phone-only">
+                      <button className="mtop-avatar-btn" onClick={() => navigate("account")} aria-label="Account">
+                        <MyAvatar username={user.username} size={34} />
+                      </button>
+                    </span>
+                    <SearchBar value={query} onChange={onQuery} />
+                    <span className="phone-only"><NotificationsBell align="right" /></span>
+                  </div>
+                ) : (
+                  <>
+                    {topBar}
+                    <div className="content-top-row">
+                      <SearchBar value={query} onChange={onQuery} autoFocus={view.name === "search"} />
+                    </div>
+                  </>
+                )}
+                <div className="content-tabs-row">
+                  {group && <PageTabs group={group} current={view.name} onNavigate={navigate} />}
+                  {/* The visible page puts its sort, filters and letter jump here (ui/LibTools). */}
+                  <div className="page-tools-slot" ref={setToolsSlot} />
                 </div>
-                {group && <PageTabs group={group} current={view.name} onNavigate={navigate} />}
-              </div>
+                {group && (
+                  <button className="drawer-handle" aria-label="Search and filters" aria-expanded="true"
+                    onClick={() => setDrawer(drawerRef.current?.dataset.open === "0")} />
+                )}
+              </header>
             );
           })()}
 
@@ -469,7 +581,9 @@ export default function App() {
               const k = viewKey(v);
               return (
                 <div key={`${viewGen}:${k}`} className="view-slot" style={k === curKey ? undefined : { display: "none" }}>
-                  {renderView(v)}
+                  <PageToolsContext.Provider value={{ slot: toolsSlot, active: k === curKey }}>
+                    {renderView(v)}
+                  </PageToolsContext.Provider>
                 </div>
               );
             })}

@@ -107,8 +107,15 @@ export function useWindowedGrid<T>(items: T[]): {
     if (!g || !sc || !w) return;
     const top = g.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
     const row = Math.floor(i / w.cols);
+    // The scroller's own top padding is covered (on a phone, by the header drawer).
+    const cs = getComputedStyle(sc);
+    const pad = parseFloat(cs.paddingTop) || 0;
     // The first row means the top of the page, with whatever sits above the grid.
-    sc.scrollTop = row === 0 ? 0 : top + row * (w.rowH + w.gap) - 8;
+    if (row === 0) { sc.scrollTop = 0; return; }
+    const at = top + row * (w.rowH + w.gap) - 8;
+    // Scrolling down closes that drawer, which then covers less by --drawer-shift.
+    const shift = parseFloat(cs.getPropertyValue("--drawer-shift")) || 0;
+    sc.scrollTop = at - pad > sc.scrollTop ? at - pad + shift : at - pad;
   }, []);
 
   if (!canMeasure) return { gridRef, visible: items, style: undefined, viewH: 0, scrollToIndex };

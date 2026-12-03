@@ -30,6 +30,13 @@ import { dlog } from './ui/debugLog'
     }
     root.style.setProperty("--app-height", `${h}px`)
     root.classList.toggle("ios-vp-fill", fill)
+    // Since iOS 26 the system blurs and dims the top of a home-screen app, from the
+    // status bar to a little below it, and nothing in the page turns that off (a
+    // solid status bar was tried on the phone and made no difference). The header
+    // keeps its content below that band (.ios-top-ramp). Anchor positioning arrived
+    // in the same WebKit, which is how an older iOS is told apart: the version in
+    // the user agent is frozen.
+    root.classList.toggle("ios-top-ramp", ios && nav.standalone === true && !!globalThis.CSS?.supports?.("anchor-name: --a"))
   }
   setAppHeight()
   window.addEventListener("resize", setAppHeight)

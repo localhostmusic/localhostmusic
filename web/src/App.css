@@ -887,39 +887,52 @@ body.dragging-track .nav-item.nav-sub {
 /* Marks the end of what a long grid has rendered so far (ui/useProgressive.ts). */
 .grid-sentinel { height: 1px; }
 
-/* ---------- Library bar: filters and sort above a grid ---------- */
-.lib-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 22px; }
-.lib-tools .chip-row { margin-bottom: 0; }
-.lib-sort { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
-.lib-sort select {
-  padding: 7px 12px; border-radius: 999px; border: 1px solid var(--glass-border);
-  background-color: var(--glass); color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+/* ---------- Page controls in the shared header ----------
+   A library page's filters, sort and letter jump (ui/LibTools) sit on the tab row, at
+   its right end, in the tabs' own type so the row reads as one line. */
+.content-tabs-row { display: flex; align-items: center; gap: 16px; min-height: 34px; }
+/* A tabbed place is one row on a wide window: tabs, the page's controls, search. */
+.top-drawer.tabbed { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+/* Tabs and controls never shrink or clip. Search takes what is left, and drops to a
+   row of its own when a narrow window leaves it too little. */
+.top-drawer.tabbed .content-tabs-row { order: 1; flex: 1 0 auto; }
+.top-drawer.tabbed .page-tabs { flex: none; overflow: visible; }
+.top-drawer.tabbed .searchbar { order: 2; flex: 1 1 200px; width: auto; max-width: 300px; margin-left: auto; }
+.drawer-top-row { display: contents; }
+.phone-only { display: none; }
+.content-tabs-row:not(:has(.page-tabs, .lib-tools)) { display: none; }
+.drawer-handle { display: none; }
+.page-tools-slot { margin-left: auto; position: relative; }
+.page-tools-slot:empty { display: none; }
+.lib-tools { display: flex; align-items: center; gap: 4px; }
+.lib-tool {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer;
+  padding: 7px 12px; border: none; border-radius: 16px; background: none;
+  color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;
+  transition: color 0.15s ease, background 0.15s ease;
 }
-.lib-sort select:focus-visible { outline: none; border-color: var(--accent); }
-
-/* ---------- A to Z strip ---------- */
-/* Zero-height sticky anchor: the strip stays at the top of the scroll area while the
-   grid scrolls under it, and takes no room in the page. */
-.az-anchor { position: sticky; top: 0; height: 0; z-index: 6; }
-.az-rail {
-  position: absolute; top: 8px; right: -27px; width: 22px;
-  display: flex; flex-direction: column; align-items: stretch;
-  touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
+@media (hover: hover) { .lib-tool:hover { color: var(--text); background: var(--bg-hover); } }
+.lib-tool.active { color: var(--text); background: var(--bg-elev); }
+/* The menu button shows the sort in use, a dot when a filter is on, and a caret. */
+.lib-menu-btn::after { content: ""; border: 4px solid transparent; border-top-color: currentColor; border-bottom: 0; }
+.lib-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.lib-pop {
+  position: absolute; top: 100%; right: 0; z-index: 30; margin-top: 8px; padding: 8px;
+  background: var(--bg-elev2); border: 1px solid var(--glass-border); border-radius: var(--radius-md);
+  box-shadow: 0 18px 50px rgba(0,0,0,0.55);
 }
-.az-letter {
-  flex: 1 1 0; min-height: 0; display: grid; place-items: center;
-  font-size: 10.5px; font-weight: 700; line-height: 1; color: var(--muted);
-}
-.az-letter.none { opacity: 0.35; }
-.az-letter.held { color: var(--accent); }
-@media (hover: hover) { .az-letter:hover { color: var(--text); } }
-.az-bubble {
-  position: absolute; right: 34px; top: 50%; transform: translateY(-50%);
-  width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--radius-md);
-  background: var(--glass-strong); border: 1px solid var(--glass-border);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-  font-size: 26px; font-weight: 700; color: var(--text); pointer-events: none;
-}
+.lib-pop button { border: none; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; cursor: pointer; }
+.lib-pop button:active:not(:disabled) { background: var(--accent); color: var(--accent-contrast); }
+@media (hover: hover) { .lib-pop button:hover:not(:disabled) { background: var(--glass); } }
+/* The alphabet. Big cells: this is used with a thumb. */
+.lib-letters { display: grid; grid-template-columns: repeat(7, 44px); gap: 4px; }
+.lib-letters button { height: 44px; font-size: 16px; font-weight: 650; }
+.lib-letters button:disabled { color: var(--muted); opacity: 0.35; cursor: default; }
+.lib-menu { display: flex; flex-direction: column; min-width: 190px; }
+.lib-menu-head { padding: 8px 12px 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.lib-menu button { padding: 9px 12px; text-align: left; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.lib-menu button.on { color: var(--accent); }
+.lib-menu button.on::after { content: "\2713"; font-size: 13px; }
 
 /* ---------- Album grid ---------- */
 .album-grid {
@@ -2134,6 +2147,7 @@ input.search:focus { outline: none; border-color: var(--accent); }
    this does not replay when going back to a kept page. */
 .page { animation: page-in 0.26s ease; }
 @media (prefers-reduced-motion: reduce) {
+  .top-drawer.tabbed { transition: none; }
   .syncl-count, .syncl-cur, .page { animation: none; }
   .waveform-playhead { transition: none; }
 }
@@ -2964,11 +2978,60 @@ body.dragging-track .pl-card .pl-cover { outline: 2px dashed var(--border); outl
   .mtop-avatar:active { transform: scale(0.93); }
 
   .album-grid, .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .az-rail { right: -14px; width: 16px; }
-  /* Three pills that wrap; the word "Sort" would take a row of its own. */
-  .lib-sort { margin-left: 0; }
-  .lib-sort span { display: none; }
-  .az-letter { font-size: 10px; }
+  /* ----- The header is a drawer -----
+     Closed: the tabs and a handle. Open: search and the page's own controls above
+     them. It lies over the scroll area, which is padded by its open height, and
+     closing slides it up by the height of the rows above the tabs (both measured in
+     App). Nothing else is laid out again while it moves and the page under it
+     never shifts. Pull it down or up, or tap the handle. */
+  .content { position: relative; }
+  .top-drawer {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 20; gap: 0;
+    padding: env(safe-area-inset-top, 0px) 14px 0;
+    background: var(--bg-elev); border-bottom: 1px solid var(--glass-border); border-radius: 0 0 22px 22px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+  /* One transform, on the compositor: nothing is laid out or painted again while
+     it moves. The curve is the one iOS sheets settle with. */
+  .top-drawer.tabbed { transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1); will-change: transform; }
+  .top-drawer.tabbed[data-open="0"] { transform: translate3d(0, calc(-1 * var(--drawer-shift, 0px)), 0); }
+  /* Following a finger: no easing in the way. */
+  .top-drawer.tabbed[data-dragging] { transition: none; }
+  /* What slides up out of sight also fades, so none of it shows behind the clock. */
+  .top-drawer.tabbed .drawer-top-row, .top-drawer.tabbed .page-tools-slot { transition: opacity 0.25s ease; }
+  .top-drawer.tabbed[data-open="0"]:not([data-dragging]) :is(.drawer-top-row, .page-tools-slot) { opacity: 0; pointer-events: none; }
+  .content:has(> .top-drawer) .content-inner { padding-top: var(--drawer-h, 150px); }
+  /* iOS 26 and later blur the top of the screen for a little way under the status
+     bar, fading out (class set in main.tsx). The header starts its content below
+     the part that shows; closed, the tabs stop just under it. 16px is the least
+     that looked sharp on an iPhone. */
+  html.ios-top-ramp .top-drawer { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+  /* The plain title bar on pages without the drawer (Account, Settings, an album)
+     keeps clear of it the same way. */
+  html.ios-top-ramp .content > .mobile-top { padding-top: calc(env(safe-area-inset-top, 0px) + 24px); }
+  .top-drawer .mobile-top { padding: 8px 0; border-bottom: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .top-drawer .content-top-row { padding-bottom: 8px; }
+  .top-drawer.tabbed { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+  .top-drawer.tabbed .content-tabs-row { order: 0; flex: none; }
+  .phone-only { display: contents; }
+  .drawer-top-row { display: flex; align-items: center; gap: 12px; padding: 8px 0 4px; }
+  .top-drawer.tabbed .searchbar { order: 0; flex: 1; width: auto; min-width: 0; max-width: none; margin-left: 0; }
+  .top-drawer.tabbed .page-tabs { flex: 1; }
+  .drawer-top-row .notif-bell { color: var(--text); }
+  .content-tabs-row { flex-direction: column; align-items: stretch; gap: 0; }
+  /* The controls sit above the tabs, so everything that hides is in one block. The
+     row keeps its height on pages with no controls, so every tab's header is the
+     same size and the page does not shift between tabs. */
+  .top-drawer.tabbed .page-tools-slot, .top-drawer.tabbed .page-tools-slot:empty { display: block; order: -1; margin: 0; min-height: 40px; padding: 2px 0; }
+  .lib-tools { justify-content: center; }
+  .lib-pop { left: 0; right: 0; }
+  .lib-letters { grid-template-columns: repeat(7, 1fr); }
+  .drawer-handle {
+    display: block; width: 100%; height: 22px; padding: 0; border: none; background: none; cursor: pointer;
+  }
+  .drawer-handle::before {
+    content: ""; display: block; width: 38px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--muted); opacity: 0.55;
+  }
   .artist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   /* Circle as wide as its column: three fixed 116px circles do not fit a 320px phone. */
   .artist-grid .artist-avatar {

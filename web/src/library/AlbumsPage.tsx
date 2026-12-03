@@ -4,10 +4,10 @@ import { AlbumCard } from "./AlbumCard";
 import { SkeletonCards } from "../ui/Skeleton";
 import { dlog } from "../ui/debugLog";
 import { useWindowedGrid } from "../ui/useWindowedGrid";
-import { AlphaRail } from "../ui/AlphaRail";
+import { LibTools } from "../ui/LibTools";
 import { letterIndex } from "../ui/letters";
-import { downloadedAlbums } from "../player/downloads";
-import { DownloadedFilter, useDownloadFilter } from "../downloads/DownloadedFilter";
+import { downloadedAlbums, setDownloadedOnly } from "../player/downloads";
+import { useDownloadFilter } from "../downloads/DownloadedFilter";
 import { sortAlbums, type Sort } from "./albumSort";
 
 const SORTS: [Sort, string][] = [["artist", "Artist"], ["title", "Title"], ["year", "Newest release"], ["added", "Recently added"]];
@@ -46,7 +46,7 @@ export function AlbumsPage({ onOpenAlbum }: { onOpenAlbum: (id: number) => void 
     return sortAlbums(list, sort);
   }, [albums, dlOnly, albumIds, losslessOnly, offline, sort]);
 
-  const { gridRef, visible, style, viewH, scrollToIndex } = useWindowedGrid(shown);
+  const { gridRef, visible, style, scrollToIndex } = useWindowedGrid(shown);
   // Letters only mean something when the list is in name order.
   const letters = useMemo(
     () => sort === "artist" || sort === "title" ? letterIndex(shown, al => al[sort]) : null,
@@ -64,21 +64,11 @@ export function AlbumsPage({ onOpenAlbum }: { onOpenAlbum: (id: number) => void 
           <span className="page-badge">Offline: showing downloaded albums</span>
         </header>
       )}
-      {letters && <AlphaRail index={letters} height={viewH} onJump={scrollToIndex} />}
-      <div className="lib-tools">
-        <DownloadedFilter />
-        {!offline && (
-          <button className={`chip${losslessOnly ? " active" : ""}`} aria-pressed={losslessOnly} onClick={toggleLossless}>
-            Lossless
-          </button>
-        )}
-        <label className="lib-sort">
-          <span>Sort</span>
-          <select aria-label="Sort albums" value={sort} onChange={e => changeSort(e.target.value as Sort)}>
-            {SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>
-      </div>
+      <LibTools letters={letters} onJump={scrollToIndex} sort={{ value: sort, options: SORTS, onChange: changeSort }}
+        filters={offline ? [] : [
+          { label: "Downloaded", on: dlOnly, toggle: () => setDownloadedOnly(!dlOnly) },
+          { label: "Lossless", on: losslessOnly, toggle: toggleLossless },
+        ]} />
       {shown.length > 0
         ? (
           <div className="album-grid" ref={gridRef} style={style}>

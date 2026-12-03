@@ -4,9 +4,10 @@ import { ArtistAvatar } from "./ArtistAvatar";
 import { MarqueeText } from "../ui/MarqueeText";
 import { SkeletonCards } from "../ui/Skeleton";
 import { useWindowedGrid } from "../ui/useWindowedGrid";
-import { AlphaRail } from "../ui/AlphaRail";
+import { LibTools } from "../ui/LibTools";
 import { letterIndex } from "../ui/letters";
-import { DownloadedFilter, useDownloadFilter } from "../downloads/DownloadedFilter";
+import { useDownloadFilter } from "../downloads/DownloadedFilter";
+import { setDownloadedOnly } from "../player/downloads";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
@@ -23,15 +24,13 @@ export function ArtistsPage({ onOpenArtist }: { onOpenArtist: (id: number, name:
     return [...list].sort((a, b) => collator.compare(String(a.name ?? ""), String(b.name ?? "")));
   }, [artists, dlOnly, artistNames]);
 
-  const { gridRef, visible, style, viewH, scrollToIndex } = useWindowedGrid(shown);
+  const { gridRef, visible, style, scrollToIndex } = useWindowedGrid(shown);
   const letters = useMemo(() => letterIndex(shown, a => a.name), [shown]);
 
   return (
     <div className="page">
-      <AlphaRail index={letters} height={viewH} onJump={scrollToIndex} />
-      <div className="lib-tools">
-        <DownloadedFilter />
-      </div>
+      <LibTools letters={letters} onJump={scrollToIndex}
+        filters={[{ label: "Downloaded", on: dlOnly, toggle: () => setDownloadedOnly(!dlOnly) }]} />
 
       {shown.length > 0
         ? (
